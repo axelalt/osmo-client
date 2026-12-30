@@ -1,0 +1,83 @@
+name: Build AppImage
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+
+jobs:
+  build-appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y file wget
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+
+      - name: Download python-appimage (Python 3.13)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download python3.13 \
+            --repo niess/python-appimage \
+            --pattern 'python3.13*-x86_64.AppImage' \
+            --clobber
+          chmod +x python3.13*-x86_64.AppImage
+          ./python3.13*-x86_64.AppImage --appimage-extract >/dev/null
+          mv squashfs-root appdir
+
+      - name: Install app dependencies into the AppImage
+        run: |
+          ./appdir/usr/bin/python3 -m pip install --no-cache-dir \
+            'bleak>=1.0' 'av>=14' 'pillow>=10'
+
+      - name: Install application code
+        run: |
+          mkdir -p appdir/usr/src
+          cp osmo_client.py requirements.txt appdir/usr/src/
+          cp -r camlink client appdir/usr/src/
+
+      - name: Write AppRun
+        run: |
+          cat > appdir/AppRun <<'EOF'
+          #!/bin/sh
+          APPDIR=$(dirname "$(readlink -f "$0")")
+          export PATH="$APPDIR/usr/bin:$PATH"
+          export PYTHONPATH="$APPDIR/usr/src"
+          exec "$APPDIR/usr/bin/python3" "$APPDIR/usr/src/osmo_client.py" "$@"
+          EOF
+          chmod +x appdir/AppRun
+
+      - name: Write desktop file
+        run: |
+          cat > appdir/osmo-client.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Osmo Client
+          Comment=Control a DJI Osmo camera from the PC
+          Exec=AppRun
+          Icon=python
+          Categories=Utility;
+          Terminal=false
+          EOF
+
+      - name: Build AppImage
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ "$VERSION" = "$GITHUB_REF_NAME" ] && VERSION="$(date +%Y%m%d)"
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            appdir "Osmo-Client-${VERSION}-x86_64.AppImage"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: osmo-client-appimage
+          path: Osmo-Client-*-x86_64.AppImage
