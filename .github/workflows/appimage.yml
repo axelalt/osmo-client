@@ -28,7 +28,7 @@ jobs:
         run: |
           gh release download python3.13 \
             --repo niess/python-appimage \
-            --pattern 'python3.13*-x86_64.AppImage' \
+            --pattern 'python3.13*manylinux2014_x86_64.AppImage' \
             --clobber
           chmod +x python3.13*-x86_64.AppImage
           ./python3.13*-x86_64.AppImage --appimage-extract >/dev/null
