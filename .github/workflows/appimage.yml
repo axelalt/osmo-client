@@ -8,6 +8,9 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
 jobs:
   build-appimage:
     runs-on: ubuntu-22.04
@@ -42,7 +45,8 @@ jobs:
       - name: Install application code
         run: |
           mkdir -p appdir/usr/src
-          cp osmo_client.py requirements.txt appdir/usr/src/
+          cp osmo_client.py appdir/usr/src/
+          [ -f requirements.txt ] && cp requirements.txt appdir/usr/src/ || true
           cp -r camlink client appdir/usr/src/
 
       - name: Write AppRun
