@@ -31,7 +31,7 @@ jobs:
             --pattern 'python3.13*manylinux2014_x86_64.AppImage' \
             --clobber
           chmod +x python3.13*_x86_64.AppImage
-          ./python3.13*-x86_64.AppImage --appimage-extract >/dev/null
+          ./python3.13*_x86_64.AppImage --appimage-extract >/dev/null
           mv squashfs-root appdir
 
       - name: Install app dependencies into the AppImage
